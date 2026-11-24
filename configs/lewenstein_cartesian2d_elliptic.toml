@@ -1,0 +1,44 @@
+# Non-axisymmetric beam front: elliptical flat-top pulse on a 2D Cartesian
+# transverse grid, Lewenstein response in a neutral gas, diffraction integrated
+# exactly (integrating-factor Adams-Moulton) so dz is not limited by dx^2.
+
+[time]
+omega = 0.057
+periods = 24
+points_per_period = 128
+
+[geometry]
+type = "cartesian"
+shape = [64, 48]
+spacing = [3.2, 3.2]        # box 205 x 154 transverse units (~0.021 x 0.016 cm)
+
+[pulse]
+type = "trapezoidal"
+intensity = 1.5e14
+ramp_periods = 4
+flat_periods = 8
+delay_periods = 2
+transverse_waist_cm = [0.004, 0.002]
+
+[medium]
+type = "lewenstein"
+preionization = 0.0
+
+[propagation]
+scheme = "if_adams_moulton2"
+dz = 0.02
+n_steps = 200
+bootstrap_substeps = 5
+
+[diagnostics]
+window_start_periods = 3
+window_periods = 16
+harmonics = { start = 15, stop = 35, step = 2 }
+
+[output]
+directory = "output/lewenstein_cartesian2d"
+every = 20
+fields = ["E", "ionization"]
+
+[parallel]
+executor = "process"

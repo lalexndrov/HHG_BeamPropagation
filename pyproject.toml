@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "hgg-sim"
+version = "0.1.0"
+description = "Self-consistent propagation of intense laser pulses with pluggable medium-response models"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "numpy>=1.24",
+    "scipy>=1.10",
+    "numba>=0.58",
+]
+
+[project.optional-dependencies]
+mpi = ["mpi4py>=3.1"]
+fast = ["pyfftw>=0.13"]
+dev = ["pytest>=7"]
+
+[project.scripts]
+hgg-sim = "hgg_sim.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = [
+    "slow: long-running physics validation tests (deselect with -m 'not slow')",
+]

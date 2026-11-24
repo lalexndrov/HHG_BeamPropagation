@@ -1,0 +1,61 @@
+# Reproduces the last C++ production setup (testAdamsMulton.cpp + grid.cpp + qmGas):
+# plane wave, trapezoidal mid-IR pulse, 2D TDSE response, Adams-Moulton marching.
+# Expensive: 320000 time steps of a 5120 x 512 TDSE per medium evaluation.
+#
+#   hgg-sim run configs/tdse_planar_trapezoid.toml
+#   mpiexec -n 8 hgg-sim run configs/tdse_planar_trapezoid.toml --executor mpi   (with transverse points)
+
+[time]
+omega = 0.0212              # w   [a.u.], ~2.15 um
+periods = 20                # PN
+points_per_period = 16000   # PP
+
+[geometry]
+type = "planar"             # RN = 1
+
+[pulse]
+type = "trapezoidal"
+intensity = 7e14            # [W/cm^2]
+ramp_periods = 4
+flat_periods = 10
+
+[medium]
+type = "tdse2d"
+nx = 5120
+ny = 512
+dx = 0.3
+potential = { type = "coulomb", charge = 1.0, softening = 0.0 }
+absorber_strength = 30.0
+precision = 2e-11
+ground_state_cache = "cache"   # the ground state is computed once and reused
+
+[time_integral]
+cutoff = 0.25               # mask w^15 / (w^16 + (w0/4)^16)
+order = 16
+edge_ramp_periods = 1
+
+[propagation]
+scheme = "adams_moulton2"
+dz = 0.005
+n_steps = 1                 # ZN
+bootstrap_substeps = 50     # InStNu
+corrector_iterations = 1    # iN
+
+[diagnostics]
+# postproc.cpp used a window of 18 periods starting at period 5, which does not
+# fit into a 20-period grid; it is moved to start at period 2 here.
+window_start_periods = 2
+window_periods = 18
+harmonics = { start = 1691, stop = 1719, step = 2 }
+bin_halfwidth = 1
+
+[output]
+directory = "output/tdse_planar_trapezoid"
+format = "text"             # same layout as the C++ code; "npz" is faster and smaller
+every = 10
+bootstrap = true
+fields = ["E", "A", "norm", "dipole_acceleration"]
+
+[parallel]
+executor = "serial"
+fft_workers = 8             # threads of each TDSE FFT

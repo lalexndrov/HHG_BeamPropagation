@@ -1,0 +1,49 @@
+# Focused two-colour beam (gaussPulse, 2D branch) in a pre-ionised gas with the
+# Lewenstein (SFA) response, axially symmetric grid from the work notes.
+
+[time]
+omega = 0.057               # Ti:Sa
+periods = 40
+points_per_period = 256
+
+[geometry]
+type = "axisymmetric"
+nr = 128
+dr = 1.6
+
+[pulse]
+type = "focused_gaussian"
+intensity_lens = 2e13       # [W/cm^2]
+beam_radius_lens_cm = 0.35
+focal_length_cm = 30.0
+distance_to_focus_cm = 0.3
+duration_periods = 20
+sh_ratio = 0.1
+sh_phase = 0.0
+
+[medium]
+type = "lewenstein"
+ip = 0.5
+preionization = 1.0         # "Plasma 1e": one free electron per atom before the pulse
+dipole_highpass = 15.0      # harmonics kept in d/dt of the dipole
+plasma_lowpass = 4.0        # harmonics kept in the free-electron current
+excursion_periods = 1.0
+
+[propagation]
+scheme = "adams_moulton2"   # "if_adams_moulton2" removes the dz ~ dr^2 limit
+dz = 0.01
+n_steps = 1000
+bootstrap_substeps = 10
+
+[diagnostics]
+window_start_periods = 5
+window_periods = 18
+harmonics = { start = 15, stop = 41, step = 2 }
+
+[output]
+directory = "output/lewenstein_focused"
+every = 10
+fields = ["E", "ionization"]
+
+[parallel]
+executor = "process"        # transverse points are distributed over local processes

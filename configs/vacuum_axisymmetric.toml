@@ -1,0 +1,38 @@
+# Vacuum diffraction test from the work notes (13.10.2014):
+# PN = 14, PP = 128, w = 0.057, RN = 128, dR = 1.6, ZN = 1000, InStNu = 10, dZ = 0.01
+
+[time]
+omega = 0.057
+periods = 14
+points_per_period = 128
+
+[geometry]
+type = "axisymmetric"
+nr = 128
+dr = 1.6
+
+[pulse]
+type = "trapezoidal"
+intensity = 1e14
+ramp_periods = 4
+flat_periods = 4
+delay_periods = 1
+transverse_waist_cm = 0.002
+
+[medium]
+type = "vacuum"
+
+[propagation]
+scheme = "adams_moulton2"
+dz = 0.01
+n_steps = 1000
+bootstrap_substeps = 10
+
+[diagnostics]
+window_start_periods = 1
+window_periods = 12
+
+[output]
+directory = "output/vacuum_axisymmetric"
+every = 100
+fields = ["E"]
