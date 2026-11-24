@@ -1,75 +1,78 @@
 # hgg_sim
 
-Самосогласованное распространение интенсивного лазерного импульса в газе с подключаемыми
-моделями отклика среды. Python-реимплементация C++/MPI-кода `Beam_propagation`
-(`../since/source`), с модульной структурой, тестами и рядом ускорений.
+Self-consistent propagation of an intense laser pulse through a gas, with pluggable medium
+response models. A Python re-implementation of the C++/MPI code `Beam_propagation`
+(`../since/source`), with a modular structure, tests and a number of speed-ups.
 
-Решается уравнение в бегущей с импульсом системе координат (безотражательное приближение):
+The code solves the propagation equation in the frame moving with the pulse (unidirectional,
+no back-reflection):
 
     dE/dz = -1/2 (dP/dt + Δ⊥A),   E = -dA/dt
 
-Единицы — как в C++: t в атомных единицах, r в c/ω_p, z в c/(ω_p² T_atom), поля в а.е.
-(см. `src/hgg_sim/units.py`). Для полностью ионизованной среды dP/dt = -A, для атомного
-отклика dP/dt = −(скорость связанного электрона).
+Units are those of the C++ code: t in atomic units, r in c/ω_p, z in c/(ω_p² T_atom), fields
+in atomic units (see `src/hgg_sim/units.py`). For a fully ionised medium dP/dt = -A; for an
+atomic response dP/dt = −(velocity of the bound electron).
 
-## Установка
+## Installation
 
 ```bash
 python -m venv .venv
 .venv/Scripts/python -m pip install -e ".[dev]"          # + ".[fast]" (pyfftw), ".[mpi]" (mpi4py)
 ```
 
-## Запуск
+## Running
 
 ```bash
-hgg-sim list                                       # зарегистрированные геометрии / импульсы / среды
-hgg-sim info configs/vacuum_axisymmetric.toml      # производные параметры, ничего не считается
-hgg-sim run  configs/vacuum_axisymmetric.toml      # расчёт
-hgg-sim run  configs/vacuum_axisymmetric.toml --resume           # продолжить с checkpoint.npz
-hgg-sim run  cfg.toml --executor process --workers 8             # параллельно на одном узле
-mpiexec -n 64 hgg-sim run cfg.toml --executor mpi                # MPI, как в C++-коде
+hgg-sim list                                       # registered geometries / pulses / media
+hgg-sim info configs/vacuum_axisymmetric.toml      # derived parameters, nothing is computed
+hgg-sim run  configs/vacuum_axisymmetric.toml      # run the simulation
+hgg-sim run  configs/vacuum_axisymmetric.toml --resume           # continue from checkpoint.npz
+hgg-sim run  cfg.toml --executor process --workers 8             # parallel on a single node
+mpiexec -n 64 hgg-sim run cfg.toml --executor mpi                # MPI, as in the C++ code
 ```
 
-Конфиги в `configs/`:
+Configs in `configs/`:
 
-| файл | что это |
+| file | what it is |
 |---|---|
-| `tdse_planar_trapezoid.toml` | точное воспроизведение последнего `main` (testAdamsMulton.cpp): плоская волна, трапеция, 2D TDSE 5120×512, Адамс–Моултон |
-| `lewenstein_focused_axisymmetric.toml` | фокусируемый двухцветный пучок (gaussPulse, 2D-ветка), модель Левенштейна, осевая симметрия |
-| `vacuum_axisymmetric.toml` | тест дифракции в вакууме из рабочих заметок (13.10.2014) |
-| `lewenstein_cartesian2d_elliptic.toml` | неосесимметричный (эллиптический) фронт на 2D декартовой сетке |
+| `tdse_planar_trapezoid.toml` | exact reproduction of the last `main` (testAdamsMulton.cpp): plane wave, trapezoidal pulse, 2D TDSE 5120×512, Adams–Moulton |
+| `lewenstein_focused_axisymmetric.toml` | focused two-colour beam (gaussPulse, 2D branch), Lewenstein model, axial symmetry |
+| `vacuum_axisymmetric.toml` | vacuum diffraction test from the working notes (13.10.2014) |
+| `lewenstein_cartesian2d_elliptic.toml` | non-axisymmetric (elliptic) front on a 2D Cartesian grid |
 
-Результаты: `metadata.json`, `grid.npz`, `diagnostics.npz` (вдоль z: пиковая интенсивность,
-интенсивность гармоник, энергия, финальные значения диагностик среды), `snapshots/*.npz`,
-`checkpoint.npz`. `format = "text"` в `[output]` пишет старую раскладку C++
-(`<z>/E.dat`, `Imax.dat`, `HH_specIntens.dat`, `Norma.dat`) для старых скриптов обработки.
+Outputs: `metadata.json`, `grid.npz`, `diagnostics.npz` (along z: peak intensity, harmonic
+intensities, energy, final values of the medium diagnostics), `snapshots/*.npz`,
+`checkpoint.npz`. `format = "text"` in `[output]` additionally writes the legacy C++ layout
+(`<z>/E.dat`, `Imax.dat`, `HH_specIntens.dat`, `Norma.dat`) for old post-processing scripts.
 
-## Структура
+## Layout
 
 ```
 src/hgg_sim/
-  units.py, grid.py         константы/обезразмеривание (pulse.cpp, dispersion.h), сетка по времени (grid.cpp)
-  spectral.py               A = -∫E dt через Фурье с фильтром (fIntegral), спектральные фильтры
-  geometry/                 ПОПЕРЕЧНАЯ ГЕОМЕТРИЯ: planar, axisymmetric (trLaplacian), cartesian 1D/2D
-  pulses/                   начальные импульсы: trapezoidal (trapezPulse), gaussian_two_color,
+  units.py, grid.py         constants/non-dimensionalisation (pulse.cpp, dispersion.h), time grid (grid.cpp)
+  spectral.py               A = -∫E dt via Fourier transform with a filter (fIntegral), spectral filters
+  geometry/                 TRANSVERSE GEOMETRY: planar, axisymmetric (trLaplacian), cartesian 1D/2D
+  pulses/                   initial pulses: trapezoidal (trapezPulse), gaussian_two_color,
                             focused_gaussian (gaussPulse)
-  media/                    МОДЕЛИ ОТКЛИКА: vacuum, plasma, linear_dispersion (dispersion.h),
-                            lewenstein (Levinshtein), tdse2d (qmGas + Split_step.h), callable (суррогаты)
-  parallel.py               распределение поперечных точек: serial / process / mpi
-  propagation/              правая часть (rightPart), схемы по z (impEuler, AdamsMulton + IF-варианты)
-  diagnostics.py            накопление вдоль z (postproc)
-  io.py, simulation.py      вывод/чекпоинты (output, AdamsMulton::finalize), драйвер (main)
-  config.py, cli.py         сборка из TOML, командная строка
+  media/                    RESPONSE MODELS: vacuum, plasma, linear_dispersion (dispersion.h),
+                            lewenstein (Levinshtein), tdse2d (qmGas + Split_step.h), callable (surrogates)
+  parallel.py               distribution of transverse points: serial / process / mpi
+  propagation/              right-hand side (rightPart), z-schemes (impEuler, AdamsMulton + IF variants)
+  diagnostics.py            accumulation along z (postproc)
+  io.py, simulation.py      output/checkpoints (output, AdamsMulton::finalize), driver (main)
+  config.py, cli.py         building from TOML, command line
 ```
 
-Поле хранится как массив `(*geometry.shape, nt)`. Всё, кроме геометрии, от формы поперечной
-сетки не зависит, поэтому переход к двумерному фронту — это выбор `geometry.type = "cartesian"`
-(уже работает, см. конфиг и тесты).
+The field is stored as an array of shape `(*geometry.shape, nt)`. Everything except the
+geometry is independent of the shape of the transverse grid, so moving to a two-dimensional
+front is just a matter of choosing `geometry.type = "cartesian"` (this already works; see the
+config and the tests).
 
-### Как расширять
+### How to extend
 
-**Новая модель среды** (классическая, квантовая или суррогатная) — класс с методом
-`response(A, E) -> MediumResponse`, где `A, E` имеют форму `(n_points, nt)`, и регистрация:
+**New medium model** (classical, quantum or surrogate): a class with a
+`response(A, E) -> MediumResponse` method, where `A, E` have shape `(n_points, nt)`, plus
+registration:
 
 ```python
 from hgg_sim.media import Medium, MediumResponse
@@ -82,102 +85,108 @@ class MyModel(Medium):
         return MediumResponse(dpdt, {"my_diagnostic": ...})
 ```
 
-После этого `[medium] type = "my_model"` доступен в конфиге (полный пример — `examples/custom_medium.py`).
-Если модель удобнее писать для одной точки — наследуйте `PointwiseMedium` и реализуйте
-`point_response(a, e)`. Дорогая однократная инициализация (основное состояние TDSE,
-загрузка весов сети) — в `prepare()`/`export_state()`/`import_state()`: исполнитель выполнит её
-один раз и разошлёт процессам. Суррогат без своего класса подключается так:
+After that, `[medium] type = "my_model"` is available in the config (full example:
+`examples/custom_medium.py`). If the model is easier to write for a single point, subclass
+`PointwiseMedium` and implement `point_response(a, e)`. Expensive one-off initialisation (the
+TDSE ground state, loading network weights) goes in `prepare()`/`export_state()`/`import_state()`:
+the executor runs it once and ships the result to the worker processes. A surrogate without its
+own class is plugged in like this:
 `[medium] type = "callable", function = "pkg.module:predict"`.
-Нелокальные модели (с поперечной связью) ставят `local = False` и получают поле целиком.
+Non-local models (with transverse coupling) set `local = False` and receive the whole field.
 
-**Новая геометрия** — `TransverseGeometry` с `laplacian`, `coordinates`, `radius`, `cell_weights`
-(+ быстрый `laplacian_eigenbasis` для IF-схем, иначе используется плотная диагонализация).
+**New geometry**: a `TransverseGeometry` with `laplacian`, `coordinates`, `radius`, `cell_weights`
+(+ a fast `laplacian_eigenbasis` for the IF schemes; otherwise a dense diagonalisation is used).
 
-**Новый импульс** — `Pulse.field()`; поперечный профиль берётся из `geometry.radius()/coordinates()`,
-поэтому импульс работает в любой геометрии.
+**New pulse**: `Pulse.field()`; the transverse profile is taken from
+`geometry.radius()/coordinates()`, so the pulse works in any geometry.
 
-## Схемы по z и выбор шага
+## z-schemes and step choice
 
-| `scheme` | что это |
+| `scheme` | what it is |
 |---|---|
-| `adams_moulton2` | как в C++: AB2-предиктор + трапеция, разгон `bootstrap_substeps` шагами неявного Эйлера |
-| `euler` | неявный Эйлер с `corrector_iterations` итерациями (impEuler) |
-| `if_adams_moulton2`, `if_euler` | то же, но дифракция интегрируется **точно** (интегрирующий множитель) |
+| `adams_moulton2` | as in C++: AB2 predictor + trapezoid corrector, bootstrapped with `bootstrap_substeps` implicit-Euler steps |
+| `euler` | implicit Euler with `corrector_iterations` iterations (impEuler) |
+| `if_adams_moulton2`, `if_euler` | the same, but diffraction is integrated **exactly** (integrating factor) |
 
-У явных схем устойчивость ограничена дифракционным членом: dz·½·(π/dr)²·max K(ω) ≲ 1, где K ≈ 1/ω
-с отсечкой на ω₀/4 — это и есть эмпирическое «dz ∝ dr²» из рабочих заметок. В IF-схемах
-линейная часть решается точно (фаза exp(−i/2·K(ω)·λ⊥·dz) на моду), шаг ограничен только откликом
-среды. В вакууме один шаг длиной z_R даёт тот же результат, что сотни мелких; в тесте с плазмой
-шаг в 10 раз больше даёт ошибку 1.3·10⁻³ при в 7 раз меньшем числе вызовов среды.
-Схемы C++ оставлены по умолчанию.
+For the explicit schemes, stability is limited by the diffraction term:
+dz·½·(π/dr)²·max K(ω) ≲ 1, where K ≈ 1/ω with a cutoff at ω₀/4. This is exactly the empirical
+"dz ∝ dr²" from the working notes. In the IF schemes the linear part is solved exactly (phase
+exp(−i/2·K(ω)·λ⊥·dz) per mode), and the step is limited only by the medium response. In vacuum,
+a single step of length z_R gives the same result as hundreds of small ones; in the plasma test,
+a 10× larger step gives an error of 1.3·10⁻³ with 7× fewer medium calls.
+The C++ schemes remain the defaults.
 
-## Параллелизм и производительность
+## Parallelism and performance
 
-Время уходит на модель среды; поперечные точки независимы и раздаются исполнителем
-(`[parallel] executor = serial | process | mpi`). На этой машине (8 ядер):
+The time is spent in the medium model; transverse points are independent and are distributed
+by the executor (`[parallel] executor = serial | process | mpi`). On this machine (8 cores):
 
-| что | время |
+| what | time |
 |---|---|
-| TDSE 5120×512, один шаг по времени (scipy FFT / FFTW 8 потоков) | 113 мс / 50 мс |
-| Левенштейн, nt = 10240, окно 256 | 16 мс на точку (~200 млн членов/с) |
-| вакуум, осевая симметрия 128×1792, вызов правой части | ~10 мс |
+| TDSE 5120×512, one time step (scipy FFT / FFTW 8 threads) | 113 ms / 50 ms |
+| Lewenstein, nt = 10240, window 256 | 16 ms per point (~200 million terms/s) |
+| vacuum, axisymmetric 128×1792, one right-hand-side call | ~10 ms |
 
-`benchmarks/bench_media.py` повторяет замеры. Сделанные ускорения относительно C++:
+`benchmarks/bench_media.py` reproduces these measurements. Speed-ups relative to the C++ code:
 
-- **TDSE**: операторы потенциала/поглотителя/кинетики посчитаны заранее (в C++ — cos/sin/exp
-  в каждой точке на каждом шаге), соседние полушаги потенциала слиты, наблюдаемые берутся в
-  одном проходе numba-ядра, 2D FFT на месте через FFTW (pyfftw), если установлен.
-  Основное состояние кэшируется на диск (`ground_state_cache`).
-- **Левенштейн**: двойная сумма — numba-ядро с `prange` вместо 10 pthread-потоков на глобальных
-  массивах; ионизационный множитель векторизован.
-- **Поле**: интеграл по времени и лапласиан векторизованы по всем точкам (в C++ — по одному БПФ
-  на каждый момент времени), осевой лапласиан через DCT/DST половинной длины.
-- **IF-схемы** по z (выше).
+- **TDSE**: the potential/absorber/kinetic operators are precomputed (C++ evaluated cos/sin/exp
+  at every point on every step), adjacent potential half-steps are fused, observables are
+  computed in a single pass of a numba kernel, and the 2D FFT runs in place through FFTW
+  (pyfftw) when it is installed. The ground state is cached on disk (`ground_state_cache`).
+- **Lewenstein**: the double sum is a numba kernel with `prange` instead of 10 pthreads working
+  on global arrays; the ionisation factor is vectorised.
+- **Field**: the time integral and the Laplacian are vectorised over all points (C++ did one FFT
+  per time instant), and the axial Laplacian uses a half-length DCT/DST.
+- **IF schemes** in z (see above).
 
-## Тесты
+## Tests
 
 ```bash
-.venv/Scripts/python -m pytest          # ~25 с
+.venv/Scripts/python -m pytest          # ~25 s
 ```
 
-Проверяются: буквальные порты C++-алгоритмов против новых реализаций (лапласиан, импульсы,
-ядро Левенштейна и ионизация, шаг split-step TDSE из `Split_step.h` — совпадение до 1e-11);
-аналитика (лапласиан гаусса, энергия осциллятора 1/2/3, теорема Эренфеста — проверка знаков
-калибровки и формулы dP/dt = J − A, дифракция гауссова пучка 1/√(1+(z/z_R)²) в осевой и
-декартовой геометриях, фазовый набег в плазме и диспергирующей среде, сохранение энергии);
-порядки сходимости схем; рестарт побитово совпадает с непрерывным расчётом; пул процессов
-и MPI совпадают с последовательным расчётом; все конфиги собираются.
+What is checked: literal ports of the C++ algorithms against the new implementations
+(Laplacian, pulses, the Lewenstein kernel and ionisation, the TDSE split step from
+`Split_step.h`; agreement to 1e-11); analytic results (Laplacian of a Gaussian, oscillator
+energies 1/2/3, the Ehrenfest theorem, which checks the gauge signs and the formula
+dP/dt = J − A, Gaussian-beam diffraction 1/√(1+(z/z_R)²) in the axisymmetric and Cartesian
+geometries, phase accumulation in plasma and in a dispersive medium, energy conservation);
+convergence orders of the schemes; restart is bitwise identical to an uninterrupted run; the
+process pool and MPI match the serial run; all configs build.
 
-## Отличия от C++-кода
+## Differences from the C++ code
 
-Исправленные ошибки:
+Bugs fixed:
 
-1. `levGas::reloaddP`: окно sin² на краях dP/dt использовало радиальный индекс `i` вместо
-   временного `j` (фактически обнулялись первый и последний периоды). Сделано задуманное окно.
-2. `postproc`: при `RN > 1` неверный шаг индексации (`Nt_ = 18·PP` вместо `TN`, `z + i·Nr_`
-   вместо `z + i·Nz_`), `SI_` не собирался по MPI, окно анализа могло выходить за сетку
-   (в последней конфигурации C++: окно 5..23 периода на сетке из 20). Индексация исправлена,
-   окно обрезается с предупреждением.
-3. Метки z при выводе на шагах Адамса–Моултона были сдвинуты на шаг (`i·dZ` вместо `(i+1)·dZ`).
-4. `trapezPulse` при `RN > 1` оставлял поле неинициализированным — добавлен поперечный профиль.
-5. Чтение рестарта было закомментировано — теперь `--resume` работает.
+1. `levGas::reloaddP`: the sin² window at the edges of dP/dt used the radial index `i` instead
+   of the time index `j` (in effect, the first and last periods were zeroed). The intended
+   window is now applied.
+2. `postproc`: for `RN > 1` the indexing stride was wrong (`Nt_ = 18·PP` instead of `TN`,
+   `z + i·Nr_` instead of `z + i·Nz_`), `SI_` was not reduced over MPI, and the analysis window
+   could extend beyond the grid (in the last C++ configuration: a window of 5..23 periods on a
+   grid of 20). The indexing is fixed, and the window is clipped with a warning.
+3. Output z-labels on the Adams–Moulton steps were shifted by one step (`i·dZ` instead of
+   `(i+1)·dZ`).
+4. `trapezPulse` left the field uninitialised for `RN > 1`; a transverse profile has been added.
+5. Restart reading was commented out; `--resume` now works.
 
-Сознательные изменения:
+Deliberate changes:
 
-- В выходных файлах A считается по выведенному полю E (в C++ — по предиктору с последнего
-  вызова правой части). Диагностики среды (норма, отклик) — как в C++, с последнего вызова.
-- Неиспользуемые параметры `alp`, `gm` из qmGas не перенесены; потенциал — кулоновский на
-  сетке со сдвигом на полшага (как в C++), опционально со сглаживанием.
-- Жёстко зашитые параметры стали параметрами конфига (длительность `nFP = 160` у gaussPulse,
-  «Plasma 1e» → `preionization = 1`, полосы фильтров, окна и т.п.); значения по умолчанию — из C++.
-- `Energy.dat` → энергия основного состояния в логе и `metadata.json`.
-- Физические константы оставлены как в C++ (не CODATA) для воспроизводимости.
+- In the output files, A is computed from the written field E (C++ used the predictor from the
+  last right-hand-side call). Medium diagnostics (norm, response) are as in C++, taken from the
+  last call.
+- The unused qmGas parameters `alp` and `gm` were not ported; the potential is Coulomb on a grid
+  shifted by half a step (as in C++), optionally smoothed.
+- Hard-coded parameters became config options (the gaussPulse duration `nFP = 160`,
+  "Plasma 1e" → `preionization = 1`, filter bands, windows, etc.); the defaults are the C++ values.
+- `Energy.dat` → the ground-state energy is reported in the log and in `metadata.json`.
+- Physical constants are kept as in C++ (not CODATA) for reproducibility.
 
-## Что дальше
+## Next steps
 
-- GPU-бэкенд для TDSE (CuPy): FFT-часть солвера изолирована в `_FFT2`.
-- Внести линейную часть отклика (−A у TDSE/плазмы) в точный оператор IF-схем — снимет и
-  «плазменное» ограничение шага.
-- Поглощающие границы для декартовой геометрии (сейчас периодические), векторная поляризация.
-- MPI-путь проверен только в однопроцессном режиме: на этой машине `mpiexec` (Intel MPI)
-  не смог запустить процессы.
+- A GPU backend for the TDSE (CuPy): the FFT part of the solver is isolated in `_FFT2`.
+- Move the linear part of the response (−A for TDSE/plasma) into the exact operator of the IF
+  schemes; this would also lift the "plasma" limit on the step.
+- Absorbing boundaries for the Cartesian geometry (currently periodic); vector polarisation.
+- The MPI path is verified only in single-process mode: on this machine `mpiexec` (Intel MPI)
+  failed to spawn processes.

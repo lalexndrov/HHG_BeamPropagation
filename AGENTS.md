@@ -2,7 +2,7 @@
 
 Start here if you are a command-line coding agent working in this repository. This file covers
 what the project is, the physics it solves, how the code is organised, and the rules for
-changing it without breaking the physics. `README.md` is the user-facing manual (in Russian);
+changing it without breaking the physics. `README.md` is the user-facing manual;
 this file is the engineering brief.
 
 ## Your role
