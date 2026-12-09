@@ -1,8 +1,7 @@
 # HGG_sim
 
 Self-consistent propagation of an intense laser pulse through a gas, with pluggable medium
-response models. A Python re-implementation of the C++/MPI code `Beam_propagation`
-(`../since/source`), with a modular structure, tests and a number of speed-ups.
+response models. A Python re-implementation of the C++/MPI code `Beam_propagation`, with a modular structure, tests and a number of speed-ups.
 
 The code solves the propagation equation in the frame moving with the pulse (unidirectional,
 no back-reflection):
