@@ -1,4 +1,4 @@
-# hgg_sim
+# HGG_sim
 
 Self-consistent propagation of an intense laser pulse through a gas, with pluggable medium
 response models. A Python re-implementation of the C++/MPI code `Beam_propagation`
